@@ -1,5 +1,5 @@
 import type { Benchmark, GpuBenchmark, RamBenchmark } from '../types.ts';
-import { commonExclusion, gpuExclusion } from './exclusions.ts';
+import { commonExclusion, gpuExclusion, readDescriptionDoubt } from './exclusions.ts';
 import { looksLikeGpu, parseGpu, type GpuParse } from './gpu.ts';
 import { looksLikeRam, parseRam, type RamParse } from './ram.ts';
 import { normalise } from './text.ts';
@@ -66,6 +66,17 @@ export function matchTitle(title: string, catalogue: readonly Benchmark[]): Matc
   const excluded = commonExclusion(text);
   if (excluded) return { status: 'excluded', reason: excluded };
 
+  const result = matchKind(text, catalogue);
+  // A tracked item whose title points at the description is never scored automatically.
+  const doubt = readDescriptionDoubt(text);
+  if (doubt && result.status === 'matched') {
+    return { status: 'check_manually', reasons: [doubt], notes: result.notes, parsed: result.parsed };
+  }
+  if (doubt && result.status === 'check_manually') return { ...result, reasons: [...result.reasons, doubt] };
+  return result;
+}
+
+function matchKind(text: string, catalogue: readonly Benchmark[]): MatchResult {
   const gpu = looksLikeGpu(text);
   const ram = / ddr \d /.test(text) || (!gpu && looksLikeRam(text));
   if (gpu && ram) {
