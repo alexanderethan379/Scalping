@@ -8,11 +8,22 @@ It never buys, bids or messages sellers. Every purchase is yours to make.
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | Profit calculator, title matching, tests | Done |
-| 2 | Local dashboard with mock data, manual checker, bought/sold log, trading allowance | Next |
+| 2 | Private dashboard website with mock data, manual checker, bought/sold log, trading allowance | Done |
 | 3 | Live eBay Browse API (EBAY_GB) | |
 | 4 | Telegram alerts for new deals, no repeats | |
 
-## Setup
+## The dashboard
+
+The dashboard is a private page on claude.ai, so there is nothing to install or run:
+https://claude.ai/artifact/GEBC8SD6xmuJwPSGoYizEa
+
+It saves the bought and sold log, benchmarks and settings in the page's own private storage.
+Listings are written into the same storage (mock listings for now; live eBay listings from phase 3).
+
+To rebuild it after changing the code: `npm run build:web`, then republish `dist/web/index.html` and `dist/web/app.js`.
+The page code is in `src/web/` and reuses `src/core/` unchanged.
+
+## Developer setup
 
 Needs Node 22.18 or newer (it runs TypeScript directly, with no build step).
 

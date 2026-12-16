@@ -61,6 +61,14 @@ test('auctions are labelled and still give a max bid', () => {
   assert.ok(e.maxItemPrice! > 0);
 });
 
+test('a low current bid on an auction is not marked as a possible scam', () => {
+  const e = evaluateListing(ebay('RTX 3070 8GB', 95, 9, { buyingOption: 'AUCTION', bidCount: 2 }), catalogue, config, TODAY);
+  assert.equal(e.verdict, 'deal');
+  assert.ok(e.warnings.some((w) => w.includes('bidding is still open')));
+  const fixed = evaluateListing(ebay('RTX 3070 8GB', 95, 9), catalogue, config, TODAY);
+  assert.equal(fixed.verdict, 'possible_scam');
+});
+
 test('manual entry from Facebook uses the same verdict with no buyer fee', () => {
   const e = evaluateListing(
     { source: 'facebook', title: 'RTX 3080 10GB collection only', price: 280, postage: 0 },
