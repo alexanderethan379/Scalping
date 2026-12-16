@@ -79,7 +79,13 @@ export function evaluateListing(
 
   const salePrice = benchmark.price;
   const profit = calculateProfit(salePrice, totalBuyCost, config);
-  const deal = checkDeal(salePrice, profit, config);
+  let deal = checkDeal(salePrice, profit, config);
+  // An auction's current bid is often far below value early on. That is normal, not a scam signal,
+  // so judge it on the deal rules and say why.
+  if (isAuction && deal.flag === 'possible_scam') {
+    deal = { ...deal, flag: deal.meetsDiscount && deal.meetsProfit ? 'deal' : 'no_deal' };
+    warnings.push('Current bid is over 50% below benchmark; not marked as a possible scam because bidding is still open');
+  }
   const maxTotal = maxTotalBuyCost(salePrice, config);
   const maxItem = maxItemPrice(maxTotal, listing, config);
 
