@@ -1,0 +1,83 @@
+import type { Benchmark, GpuBenchmark, RamBenchmark } from '../types.ts';
+import { commonExclusion, gpuExclusion } from './exclusions.ts';
+import { looksLikeGpu, parseGpu, type GpuParse } from './gpu.ts';
+import { looksLikeRam, parseRam, type RamParse } from './ram.ts';
+import { normalise } from './text.ts';
+
+export type MatchResult =
+  | { status: 'matched'; benchmark: Benchmark; notes: string[]; parsed: GpuParse | RamParse }
+  | { status: 'excluded'; reason: string }
+  | { status: 'check_manually'; reasons: string[]; notes: string[]; parsed?: GpuParse | RamParse }
+  | { status: 'not_tracked'; reason: string; parsed?: GpuParse | RamParse };
+
+function describeGpu(p: GpuParse): string {
+  const variant = p.variant ? ` ${p.variant.replace('ti', 'Ti').replace('super', 'Super')}` : '';
+  return `RTX ${p.model}${variant}${p.vramGb ? ` ${p.vramGb}GB` : ''}`;
+}
+
+function describeRam(p: RamParse): string {
+  const layout = p.sticks && p.totalGb ? ` (${p.sticks}x${p.totalGb / p.sticks}GB)` : '';
+  return `${p.totalGb ?? '?'}GB ${p.generation ?? 'DDR?'}${layout}${p.formFactor === 'desktop' ? '' : ` ${p.formFactor}`}`;
+}
+
+function matchGpu(text: string, catalogue: readonly Benchmark[]): MatchResult {
+  const excluded = gpuExclusion(text);
+  if (excluded) return { status: 'excluded', reason: excluded };
+  const parsed = parseGpu(text);
+  if (parsed.excludedReason) {
+    return parsed.excludedReason.startsWith('Excluded')
+      ? { status: 'excluded', reason: parsed.excludedReason }
+      : { status: 'not_tracked', reason: parsed.excludedReason, parsed };
+  }
+  if (parsed.doubts.length > 0) {
+    return { status: 'check_manually', reasons: parsed.doubts, notes: parsed.notes, parsed };
+  }
+  // Every attribute must match exactly: 3080 is not 3080 Ti, 10GB is not 12GB.
+  const hit = catalogue.find(
+    (b): b is GpuBenchmark =>
+      b.kind === 'gpu' && b.model === parsed.model && b.variant === parsed.variant && b.vramGb === parsed.vramGb,
+  );
+  if (!hit) return { status: 'not_tracked', reason: `Not tracked: ${describeGpu(parsed)} has no benchmark entry`, parsed };
+  return { status: 'matched', benchmark: hit, notes: parsed.notes, parsed };
+}
+
+function matchRam(text: string, catalogue: readonly Benchmark[]): MatchResult {
+  const parsed = parseRam(text);
+  if (parsed.excludedReason) return { status: 'not_tracked', reason: parsed.excludedReason, parsed };
+  if (parsed.doubts.length > 0) {
+    return { status: 'check_manually', reasons: parsed.doubts, notes: parsed.notes, parsed };
+  }
+  // DDR4 is not DDR5, a single 32GB stick is not a 2x16GB kit, laptop SO-DIMMs are not desktop DIMMs.
+  const hit = catalogue.find(
+    (b): b is RamBenchmark =>
+      b.kind === 'ram' &&
+      b.generation === parsed.generation &&
+      b.totalGb === parsed.totalGb &&
+      b.sticks === parsed.sticks &&
+      b.formFactor === parsed.formFactor,
+  );
+  if (!hit) return { status: 'not_tracked', reason: `Not tracked: ${describeRam(parsed)} has no benchmark entry`, parsed };
+  return { status: 'matched', benchmark: hit, notes: parsed.notes, parsed };
+}
+
+/** Read a listing title and find the one benchmark item it is, or say why not. */
+export function matchTitle(title: string, catalogue: readonly Benchmark[]): MatchResult {
+  const text = normalise(title);
+  const excluded = commonExclusion(text);
+  if (excluded) return { status: 'excluded', reason: excluded };
+
+  const gpu = looksLikeGpu(text);
+  const ram = / ddr \d /.test(text) || (!gpu && looksLikeRam(text));
+  if (gpu && ram) {
+    return {
+      status: 'check_manually',
+      reasons: ['Title mentions both a graphics card and RAM, so it may be a bundle or a full PC'],
+      notes: [],
+    };
+  }
+  if (gpu) return matchGpu(text, catalogue);
+  if (ram) return matchRam(text, catalogue);
+  return { status: 'not_tracked', reason: 'Not tracked: not a graphics card or RAM listing' };
+}
+
+export { normalise };
