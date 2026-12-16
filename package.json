@@ -1,0 +1,19 @@
+{
+  "name": "uk-deal-finder",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Finds used GPU and RAM listings in the UK that can be resold at a profit after eBay fees.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "check": "node src/cli/check.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^5.9.0"
+  }
+}

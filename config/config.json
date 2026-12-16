@@ -1,0 +1,45 @@
+{
+  "currency": "GBP",
+  "selling": {
+    "sellerType": "business",
+    "finalValueFeeRate": 0.099,
+    "regulatoryOperatingFeeRate": 0.0035,
+    "perOrderFee": 0.40,
+    "perOrderFeeSmallOrder": 0.30,
+    "smallOrderThreshold": 10,
+    "vatRate": 0.20,
+    "postageChargedToBuyer": 0,
+    "outboundPostage": 10,
+    "notes": "eBay UK business seller rates for Computers, Tablets & Networking (graphics cards and memory are not in the 6.9% exceptions). Checked 2026-12-16. eBay charges these fees on item price plus postage charged, so postageChargedToBuyer is added to the fee base. Set sellerType to private for zero selling fees."
+  },
+  "buying": {
+    "ebayBuyerProtection": {
+      "fixed": 0.10,
+      "bands": [
+        { "upTo": 20, "rate": 0.07 },
+        { "upTo": 300, "rate": 0.04 },
+        { "upTo": 4000, "rate": 0.02 }
+      ],
+      "assumePrivateWhenUnknown": true,
+      "notes": "Paid by the buyer on items from UK private sellers, on item price only, VAT included. Checked 2026-12-16."
+    },
+    "vintedBuyerFee": {
+      "fixed": 0.80,
+      "rate": 0.08,
+      "notes": "Vinted says its buyer fee is usually 3% to 8% plus 30p to 80p. This uses the top of the range. Enter the exact fee from checkout when you have it."
+    },
+    "facebookBuyerFee": { "fixed": 0, "rate": 0 },
+    "gumtreeBuyerFee": { "fixed": 0, "rate": 0 }
+  },
+  "dealRules": {
+    "minDiscount": 0.25,
+    "minEbayProfit": 30,
+    "scamDiscount": 0.50
+  },
+  "benchmarkMaxAgeDays": 7,
+  "tradingAllowance": {
+    "limit": 1000,
+    "taxYearStartMonth": 4,
+    "taxYearStartDay": 6
+  }
+}
