@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import { SOURCES } from '../../core/sources.ts';
 import { ebaySellingFees } from '../../core/fees.ts';
 import type { AllowanceStatus } from '../../core/tradingAllowance.ts';
 import { gbp, localToday, num } from '../format.ts';
 import type { AppData } from '../main.tsx';
 import { tradeProfit, type Trade } from '../model.ts';
 
-const PLACES = ['ebay', 'facebook', 'gumtree', 'vinted', 'other'];
-const PLACE_LABEL: Record<string, string> = { ebay: 'eBay', facebook: 'Facebook', gumtree: 'Gumtree', vinted: 'Vinted', other: 'Other' };
+const PLACES = SOURCES.map((s) => s.id);
+const PLACE_LABEL: Record<string, string> = Object.fromEntries(SOURCES.map((s) => [s.id, s.short]));
 
 type Row = Trade & { id: string };
 

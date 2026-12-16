@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { evaluateListing } from '../../core/evaluate.ts';
 import type { Listing, Source } from '../../core/types.ts';
+import { SOURCES } from '../../core/sources.ts';
 import { localToday, num } from '../format.ts';
 import { hotState } from '../hot.ts';
 import type { AppData } from '../main.tsx';
@@ -66,16 +67,16 @@ export function CheckView({ data }: { data: AppData }) {
     <section className="split" aria-labelledby="check-h">
       <form className="panel" onSubmit={(ev) => ev.preventDefault()}>
         <h2 id="check-h">Check a listing</h2>
-        <p className="muted">For Facebook Marketplace, Gumtree and Vinted. Enter what the listing says and get the same verdict as eBay deals.</p>
+        <p className="muted">For sites the finder can't search by itself, such as Facebook Marketplace, Gumtree, Vinted, CeX and forums. Enter what the listing says and get the same verdict as eBay deals.</p>
         <div className="row">
           <label>
             Site
             <select id="chk-source" value={form.source} onChange={(ev) => set('source', ev.target.value as Source)}>
-              <option value="facebook">Facebook Marketplace</option>
-              <option value="gumtree">Gumtree</option>
-              <option value="vinted">Vinted</option>
-              <option value="ebay">eBay</option>
-              <option value="other">Other</option>
+              {SOURCES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
             </select>
           </label>
         </div>

@@ -93,6 +93,12 @@ export function buyerFee(
       return { amount: simpleFee(listing.price, b.facebookBuyerFee), label: 'Facebook buyer fee' };
     case 'gumtree':
       return { amount: simpleFee(listing.price, b.gumtreeBuyerFee), label: 'Gumtree buyer fee' };
+    case 'reddit':
+    case 'ocuk':
+      return { amount: 0, label: 'No buyer fee (pay with PayPal Goods & Services for protection)' };
+    case 'cex':
+    case 'backmarket':
+      return { amount: 0, label: 'No buyer fee (shop price)' };
     default:
       return { amount: 0, label: 'No buyer fee' };
   }

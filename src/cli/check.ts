@@ -1,6 +1,6 @@
 /**
  * Quick verdict from the command line:
- *   npm run check -- "RTX 3080 10GB Founders Edition" 285 9.99 [ebay|facebook|gumtree|vinted] [auction]
+ *   npm run check -- "RTX 3080 10GB Founders Edition" 285 9.99 [ebay|facebook|gumtree|vinted|reddit|cex|ocuk|backmarket] [auction]
  */
 import { loadBenchmarks, loadConfig } from '../core/config.ts';
 import { evaluateListing, VERDICT_LABELS } from '../core/evaluate.ts';
@@ -9,7 +9,7 @@ import type { Listing, Source } from '../core/types.ts';
 
 const [title, price, postage = '0', source = 'ebay', mode] = process.argv.slice(2);
 if (!title || price === undefined) {
-  console.error('Usage: npm run check -- "<title>" <price> [postage] [ebay|facebook|gumtree|vinted] [auction]');
+  console.error('Usage: npm run check -- "<title>" <price> [postage] [ebay|facebook|gumtree|vinted|reddit|cex|ocuk|backmarket] [auction]');
   process.exit(1);
 }
 
