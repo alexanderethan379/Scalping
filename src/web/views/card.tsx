@@ -1,7 +1,8 @@
 import { VERDICT_LABELS, type Evaluation } from '../../core/evaluate.ts';
+import { SOURCES } from '../../core/sources.ts';
 import { ago, gbp, pct, safeUrl, until } from '../format.ts';
 
-const SOURCE: Record<string, string> = { ebay: 'eBay', facebook: 'Facebook', gumtree: 'Gumtree', vinted: 'Vinted', other: 'Other' };
+const SOURCE: Record<string, string> = Object.fromEntries(SOURCES.map((s) => [s.id, s.short]));
 
 export function ListingCard({ e, now, compact }: { e: Evaluation; now: Date; compact?: boolean }) {
   const l = e.listing;

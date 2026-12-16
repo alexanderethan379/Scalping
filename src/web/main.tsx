@@ -6,6 +6,7 @@ import { allowanceStatus } from '../core/tradingAllowance.ts';
 import type { Benchmark, Config, Listing } from '../core/types.ts';
 import { DEFAULT_BENCHMARKS, DEFAULT_CONFIG, mergeDefaults, type Trade } from './model.ts';
 import { useCollection, useDb, useDocument, type Db } from './store.ts';
+import { sourceLine, type ScanMeta } from './sourceLine.ts';
 import { DealsView } from './views/deals.tsx';
 import { CheckView } from './views/check.tsx';
 import { LogView } from './views/log.tsx';
@@ -70,6 +71,7 @@ function App() {
   const benchDoc = useDocument<{ items: Benchmark[] }>(db, 'settings/benchmarks');
   const listings = useCollection<StoredListing>(db, 'listings');
   const trades = useCollection<Trade>(db, 'trades');
+  const scanDoc = useDocument<ScanMeta>(db, 'meta/scan');
 
   const config = useMemo(() => mergeDefaults(DEFAULT_CONFIG, configDoc.value?.config), [configDoc.value]);
   const benchmarks = benchDoc.value?.items ?? DEFAULT_BENCHMARKS;
@@ -96,8 +98,6 @@ function App() {
     now,
   };
 
-  const anyMock = listings.value.some((l) => l.mock);
-  const lastFetch = listings.value.map((l) => l.fetchedAt).filter(Boolean).sort().pop();
 
   return (
     <>
@@ -155,11 +155,7 @@ function App() {
             evals={evals}
             now={now}
             loaded={listings.loaded}
-            source={
-              listings.value.length === 0
-                ? undefined
-                : `${anyMock ? 'Mock eBay listings for testing, not live' : 'Live eBay listings'}${lastFetch ? `, updated ${new Date(lastFetch).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}`
-            }
+            source={sourceLine(listings.value, scanDoc.value, now)}
           />
         )}
         {route === 'check' && <CheckView data={data} />}

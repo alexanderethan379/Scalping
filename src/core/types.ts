@@ -76,7 +76,7 @@ export interface BenchmarkFile {
   items: Benchmark[];
 }
 
-export type Source = 'ebay' | 'facebook' | 'gumtree' | 'vinted' | 'other';
+export type Source = 'ebay' | 'facebook' | 'gumtree' | 'vinted' | 'reddit' | 'cex' | 'ocuk' | 'backmarket' | 'other';
 export type BuyingOption = 'FIXED_PRICE' | 'AUCTION';
 
 export interface Listing {
@@ -87,6 +87,9 @@ export interface Listing {
   price: number;
   /** Postage to you. 0 for collection. */
   postage: number;
+  /** eBay showed no postage price (calculated at checkout, or collection only). */
+  postageUnknown?: boolean;
+  condition?: string;
   buyingOption?: BuyingOption;
   sellerType?: SellerType | 'unknown';
   /** Overrides the estimated buyer fee, e.g. the exact Vinted fee from checkout. */

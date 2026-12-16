@@ -66,12 +66,31 @@ test('faulty, spares, untested, box only, parts and full PCs are excluded', () =
     'Full PC build with RTX 3070',
     'WANTED RTX 3080',
     'RTX 3080 artifacting',
+    // Titles from the first live scan, 16 Dec 2026, that were wrongly scored as deals.
+    'Palit GeForce RTX 3080 GamingPro 10GB Intermittent Fault',
+    'RTX 3080 10GB Fans Spin No Image',
+    'Gigabyte RTX 3080 10GB No Display',
+    'RTX 3090 24GB black screen after 10 minutes',
+    'RTX 3070 8GB code 43',
+    'Aio Water cooled Rtx3080 SURGE DAMAGED',
   ];
   for (const title of titles) assert.equal(matchTitle(title, catalogue).status, 'excluded', title);
 });
 
 test('negated words do not exclude a working card', () => {
   assert.equal(matchedId(matchTitle('RTX 3080 10GB no artifacts, not faulty', catalogue)), 'rtx-3080-10gb');
+  assert.equal(matchedId(matchTitle('RTX 3080 10GB fault free, no display issues', catalogue)), 'rtx-3080-10gb');
+  assert.equal(matchedId(matchTitle('RTX 3090 24GB no faults, no crashes, no damage', catalogue)), 'rtx-3090-24gb');
+});
+
+test('"read description" titles go to check manually, never scored', () => {
+  for (const title of ['EVGA GeForce RTX 3090 FTW3 24GB GDDR6X ( READ DISCRIPTION )', 'RTX 3080 10GB please read', 'RTX 3070 8GB sold as seen']) {
+    const m = matchTitle(title, catalogue);
+    assert.notEqual(m.status, 'matched', title);
+  }
+  const m = matchTitle('RTX 3080 10GB please read', catalogue);
+  assert.equal(m.status, 'check_manually');
+  assert.match(m.status === 'check_manually' ? m.reasons[0]! : '', /please read/);
 });
 
 test('unclear GPU listings go to check manually', () => {

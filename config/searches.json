@@ -1,0 +1,11 @@
+{
+  "notes": "What the live scan asks eBay for. Max price is the benchmark: anything dearer can't be a deal. Category 27386 is Graphics/Video Cards, 170083 is Memory (RAM).",
+  "limitPerSearch": 100,
+  "searches": [
+    { "q": "rtx 3060", "categoryId": "27386", "minPrice": 60, "maxPrice": 300 },
+    { "q": "rtx 3070", "categoryId": "27386", "minPrice": 60, "maxPrice": 290 },
+    { "q": "rtx 3080", "categoryId": "27386", "minPrice": 80, "maxPrice": 500 },
+    { "q": "rtx 3090", "categoryId": "27386", "minPrice": 200, "maxPrice": 1180 },
+    { "q": "ddr5 32gb", "categoryId": "170083", "minPrice": 20, "maxPrice": 200 }
+  ]
+}

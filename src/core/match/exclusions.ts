@@ -13,6 +13,9 @@ const COMMON_RULES: readonly Rule[] = [
       'faulty', 'broken', 'spares', 'spare', 'for parts', 'parts only', 'for repair', 'repair',
       'dead', 'not working', 'doesnt work', 'does not work',
       'artifacting', 'artefacting', 'artifacts', 'artefacts',
+      'fault', 'faults', 'intermittent', 'no display', 'no image', 'no signal', 'no video', 'no output',
+      'black screen', 'code 43', 'error 43', 'overheating', 'overheats', 'crashing', 'crashes',
+      'damaged', 'damage', 'cracked', 'burnt', 'burned', 'water damage', 'surge damaged',
     ],
   },
   { reason: 'untested', phrases: ['untested', 'not tested', 'unable to test', 'cant test', 'cannot test'] },
@@ -48,17 +51,39 @@ const GPU_RULES: readonly Rule[] = [
 /** Words that cancel the phrase after them: "no artifacts", "not faulty". */
 const NEGATIONS = new Set(['no', 'not', 'never', 'zero', 'without', 'non']);
 
-/** True if the phrase appears at least once without a negation in front of it. */
+/** Words that cancel the phrase before them: "fault free", "no display issues". */
+const CANCELLED_BY_NEXT = new Set(['free', 'issue', 'issues', 'problem', 'problems']);
+
+/** True if the phrase appears at least once without a negation in front of it or a cancelling word after it. */
 export function hasUnnegated(text: string, phrase: string): boolean {
   const words = tokens(text);
   const target = phrase.split(' ');
   for (let i = 0; i + target.length <= words.length; i++) {
     if (target.every((w, j) => words[i + j] === w)) {
       const before = words[i - 1];
-      if (before === undefined || !NEGATIONS.has(before)) return true;
+      const after = words[i + target.length];
+      const negated = before !== undefined && NEGATIONS.has(before);
+      const cancelled = after !== undefined && CANCELLED_BY_NEXT.has(after);
+      if (!negated && !cancelled) return true;
     }
   }
   return false;
+}
+
+/** Titles that point to the description, where sellers often put faults. Misspellings such as "discription" count. */
+const READ_DESCRIPTION: readonly RegExp[] = [
+  / (?:read|see|check) (?:the |full )?(?:desc|disc|descr|discr)\w* /,
+  / please read /,
+  / read (?:the )?(?:listing|details|notes|info) /,
+  / sold as seen /,
+];
+
+export function readDescriptionDoubt(text: string): string | undefined {
+  for (const re of READ_DESCRIPTION) {
+    const hit = text.match(re);
+    if (hit) return `Title says "${hit[0].trim()}": sellers often put faults in the description, so read it before buying`;
+  }
+  return undefined;
 }
 
 function check(text: string, rules: readonly Rule[]): string | undefined {
