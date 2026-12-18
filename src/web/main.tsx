@@ -5,6 +5,7 @@ import { staleBenchmarks } from '../core/benchmarks.ts';
 import { allowanceStatus } from '../core/tradingAllowance.ts';
 import type { Benchmark, Config, Listing } from '../core/types.ts';
 import { DEFAULT_BENCHMARKS, DEFAULT_CONFIG, mergeDefaults, type Trade } from './model.ts';
+import { mergeBenchmarks } from '../live/searches.ts';
 import { useCollection, useDb, useDocument, type Db, type DbState } from './store.ts';
 import { sourceLine, type ScanMeta } from './sourceLine.ts';
 import { DealsView } from './views/deals.tsx';
@@ -75,7 +76,8 @@ function App() {
   const scanDoc = useDocument<ScanMeta>(db, 'meta/scan');
 
   const config = useMemo(() => mergeDefaults(DEFAULT_CONFIG, configDoc.value?.config), [configDoc.value]);
-  const benchmarks = benchDoc.value?.items ?? DEFAULT_BENCHMARKS;
+  // Same rule as the hourly scan: saved items win by id, and default items added later still appear.
+  const benchmarks = useMemo(() => mergeBenchmarks(benchDoc.value?.items, DEFAULT_BENCHMARKS), [benchDoc.value]);
 
   const evals = useMemo(
     () => listings.value.map((l) => evaluateListing(l, benchmarks, config, now)),
