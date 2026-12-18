@@ -11,7 +11,8 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "node src/cli/check.ts",
-    "build:web": "node scripts/build-web.ts"
+    "build:web": "node scripts/build-web.ts",
+    "estimate": "node src/live/estimate.ts"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",

@@ -30,12 +30,29 @@ export interface ScanSummary {
   byVerdict: Partial<Record<Verdict, number>>;
 }
 
+export interface NewDeal {
+  id: string;
+  source: string;
+  title: string;
+  benchmarkLabel: string;
+  price: number;
+  postage: number;
+  salePrice: number;
+  ebayProfit: number;
+  totalBuyCost: number;
+  maxItemPrice: number;
+  url?: string;
+  isAuction: boolean;
+  endsAt?: string;
+  bidCount?: number;
+}
+
 export interface Plan {
   sets: SetOp[];
   deletes: DeleteOp[];
   summary: ScanSummary;
-  /** Deals not seen before this run, best first (for alerts). */
-  newDeals: { id: string; title: string; ebayProfit: number; totalBuyCost: number; maxItemPrice: number; url?: string; isAuction: boolean }[];
+  /** Deals not alerted yet, best first. */
+  newDeals: NewDeal[];
 }
 
 /** Verdicts worth keeping on the page. Excluded and untracked listings are dropped. */
@@ -94,12 +111,19 @@ export function buildPlan(
     if (e.verdict === 'deal' && !old?.data.alertedAt) {
       newDeals.push({
         id,
+        source: listing.source,
         title: listing.title,
+        benchmarkLabel: e.benchmark!.label,
+        price: listing.price,
+        postage: listing.postage,
+        salePrice: e.salePrice!,
         ebayProfit: e.ebayProfit!,
         totalBuyCost: e.totalBuyCost,
         maxItemPrice: e.maxItemPrice!,
         ...(listing.url ? { url: listing.url } : {}),
         isAuction: e.isAuction,
+        ...(listing.endsAt ? { endsAt: listing.endsAt } : {}),
+        ...(listing.bidCount !== undefined ? { bidCount: listing.bidCount } : {}),
       });
     }
   }
@@ -116,6 +140,24 @@ export function buildPlan(
     newDeals,
     summary: { runAt, found: scanned.length, stored: seen.size, added, changed, removed: deletes.length, deals, errors, byVerdict },
   };
+}
+
+/**
+ * Records that these listings were alerted, so the next run doesn't send them again. Listings already being
+ * written get alertedAt added; unchanged ones get a write of their stored data plus alertedAt.
+ */
+export function markAlerted(plan: Plan, existing: ExistingDoc[], ids: readonly string[], now: Date): void {
+  const at = now.toISOString();
+  for (const id of ids) {
+    const path = `listings/${id}`;
+    const op = plan.sets.find((s) => s.path === path);
+    if (op) {
+      op.body.alertedAt = at;
+      continue;
+    }
+    const old = existing.find((d) => d.id === id);
+    if (old) plan.sets.push({ path, body: { ...old.data, alertedAt: at }, ifVersion: old.version });
+  }
 }
 
 /** Reads a database listing file: one JSON object per line with id, data and version. */

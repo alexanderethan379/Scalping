@@ -57,7 +57,13 @@ export function evaluateListing(
   const isAuction = listing.buyingOption === 'AUCTION';
   const warnings: string[] = [];
   if (isAuction) warnings.push('Auction: the current bid is not the final price');
-  if (listing.postageUnknown) warnings.push('eBay shows no postage price (collection only, or worked out at checkout): counted as £0');
+  if (listing.postageUnknown) {
+    warnings.push(
+      listing.source === 'ebay'
+        ? 'eBay shows no postage price (collection only, or worked out at checkout): counted as £0'
+        : 'Post does not say postage is included: counted as £0, so ask the seller',
+    );
+  }
 
   const match = matchTitle(listing.title, catalogue);
   const base = { listing, match, isAuction, buyerFee: fee.amount, buyerFeeLabel: fee.label, totalBuyCost, warnings };

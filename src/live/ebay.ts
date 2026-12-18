@@ -42,15 +42,26 @@ export interface Search {
   maxPrice: number;
 }
 
-export function searchUrl(s: Search, limit: number): string {
+export interface SearchOptions {
+  /** Default both. */
+  buyingOptions?: ('FIXED_PRICE' | 'AUCTION')[];
+  /** Default newlyListed. bestMatch sends no sort, which is eBay's own relevance order. */
+  sort?: 'newlyListed' | 'endingSoonest' | 'bestMatch';
+  /** e.g. USED, to price used cards only. */
+  conditions?: ('NEW' | 'USED')[];
+}
+
+export function searchUrl(s: Search, limit: number, opts: SearchOptions = {}): string {
   const filter = [
-    'buyingOptions:{FIXED_PRICE|AUCTION}',
+    `buyingOptions:{${(opts.buyingOptions ?? ['FIXED_PRICE', 'AUCTION']).join('|')}}`,
     'itemLocationCountry:GB',
     'deliveryCountry:GB',
     `price:[${s.minPrice}..${s.maxPrice}]`,
     'priceCurrency:GBP',
+    ...(opts.conditions ? [`conditions:{${opts.conditions.join('|')}}`] : []),
   ].join(',');
-  const params = new URLSearchParams({ q: s.q, category_ids: s.categoryId, filter, sort: 'newlyListed', limit: String(limit) });
+  const sort = opts.sort ?? 'newlyListed';
+  const params = new URLSearchParams({ q: s.q, category_ids: s.categoryId, filter, ...(sort === 'bestMatch' ? {} : { sort }), limit: String(limit) });
   return `${EBAY_API}/buy/browse/v1/item_summary/search?${params}`;
 }
 
@@ -69,8 +80,14 @@ export interface ItemSummary {
   shippingOptions?: { shippingCostType?: string; shippingCost?: { value: string; currency: string } }[];
 }
 
-export async function searchItems(token: string, s: Search, limit: number, fetch: Fetch): Promise<ItemSummary[]> {
-  const res = await fetch(searchUrl(s, limit), {
+export async function searchItems(
+  token: string,
+  s: Search,
+  limit: number,
+  fetch: Fetch,
+  opts: SearchOptions = {},
+): Promise<ItemSummary[]> {
+  const res = await fetch(searchUrl(s, limit, opts), {
     headers: {
       Authorization: `Bearer ${token}`,
       'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB',

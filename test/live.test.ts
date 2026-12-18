@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { searchUrl, toListing, type Fetch, type ItemSummary } from '../src/live/ebay.ts';
-import { buildPlan, docId, parseDbList, type ExistingDoc } from '../src/live/plan.ts';
+import { buildPlan, docId, markAlerted, parseDbList, type ExistingDoc } from '../src/live/plan.ts';
 import { runScan } from '../src/live/scan.ts';
+import { mergeBenchmarks, searchesFromBenchmarks } from '../src/live/searches.ts';
+import type { Benchmark } from '../src/core/types.ts';
 import { catalogue, config, TODAY } from './helpers.ts';
 
 const item = (over: Partial<ItemSummary>): ItemSummary => ({
@@ -135,32 +137,59 @@ test('a deal already alerted is not a new deal, and keeps its alert time', () =>
   assert.equal(plan.sets[0]!.body.alertedAt, '2026-12-16T09:00:00Z');
 });
 
-test('full scan against a fake eBay: signs in, searches each model, uses the saved benchmarks', async () => {
-  const calls: string[] = [];
-  const fakeFetch: Fetch = async (url, init) => {
-    calls.push(url);
+interface FakeCall {
+  url: string;
+  body?: string;
+}
+
+/** A fake eBay, Reddit and Telegram. eBay answers by search words; everything else by URL. */
+function fakeNet(ebay: (q: string, url: URL) => ItemSummary[], extra: (url: string, body?: string) => unknown = () => undefined) {
+  const calls: FakeCall[] = [];
+  const fetch: Fetch = async (url, init) => {
+    calls.push({ url, ...(init?.body ? { body: init.body } : {}) });
+    const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json, text: async () => '' });
     if (url.includes('/oauth2/token')) {
       assert.match(init!.headers!.Authorization!, /^Basic /);
       assert.equal(Buffer.from(init!.headers!.Authorization!.slice(6), 'base64').toString(), 'id:secret');
-      return { ok: true, status: 200, json: async () => ({ access_token: 'T' }), text: async () => '' };
+      return ok({ access_token: 'T' });
     }
-    assert.equal(init!.headers!.Authorization, 'Bearer T');
-    assert.equal(init!.headers!['X-EBAY-C-MARKETPLACE-ID'], 'EBAY_GB');
-    const q = new URL(url).searchParams.get('q');
-    const items = q === 'rtx 3080' ? [item({}), item({ itemId: 'v1|222|0', title: 'RTX 3080 Ti 12GB', price: { value: '350', currency: 'GBP' } })] : [];
-    return { ok: true, status: 200, json: async () => ({ itemSummaries: items }), text: async () => '' };
+    if (url.includes('/buy/browse/')) {
+      assert.equal(init!.headers!.Authorization, 'Bearer T');
+      assert.equal(init!.headers!['X-EBAY-C-MARKETPLACE-ID'], 'EBAY_GB');
+      const u = new URL(url);
+      return ok({ itemSummaries: ebay(u.searchParams.get('q')!, u) });
+    }
+    const json = extra(url, init?.body);
+    if (json === undefined) throw new Error(`unexpected call ${url}`);
+    return ok(json);
   };
+  return { calls, fetch };
+}
+
+const savedOnly = (bench: Benchmark[]): ExistingDoc[] => [{ id: 'benchmarks', version: 1, data: { items: bench } }];
+
+test('full scan against a fake eBay: one search per priced benchmark model, using the saved benchmarks', async () => {
+  const net = fakeNet((q) =>
+    q === 'rtx 3080' ? [item({}), item({ itemId: 'v1|222|0', title: 'RTX 3080 Ti 12GB', price: { value: '350', currency: 'GBP' } })] : [],
+  );
   const bench = catalogue.map((b) => (b.id === 'rtx-3080-10gb' ? { ...b, price: 300 } : b));
   const plan = await runScan({
     clientId: 'id',
     clientSecret: 'secret',
-    fetch: fakeFetch,
+    fetch: net.fetch,
     existing: [],
-    settings: [{ id: 'benchmarks', version: 1, data: { items: bench } }],
+    settings: savedOnly(bench),
     meta: [{ id: 'scan', version: 7, data: {} }],
     now: TODAY,
+    env: {},
   });
-  assert.equal(calls.length, 6); // token + 5 searches
+  const qs = net.calls.filter((c) => c.url.includes('/buy/browse/')).map((c) => new URL(c.url).searchParams.get('q'));
+  // The saved RTX 30 items, plus every priced default the page has never saved (RTX 40, AMD, RAM...).
+  for (const q of ['rtx 3060', 'rtx 3070', 'rtx 3080', 'rtx 3080 ti', 'rtx 3090', 'rtx 4090', 'rx 7900 xtx', 'ddr4 32gb']) assert.ok(qs.includes(q), q);
+  assert.equal(new Set(qs).size, qs.length, 'no search runs twice');
+  assert.ok(!qs.includes('rtx 5090'), 'blank benchmarks are not searched');
+  const r3080 = new URL(net.calls.find((c) => new URL(c.url).searchParams.get('q') === 'rtx 3080')!.url);
+  assert.ok(r3080.searchParams.get('filter')!.includes('price:[60..300]'));
   const ids = plan.sets.map((s) => s.path);
   assert.ok(ids.includes('listings/v1~111~0'));
   assert.ok(ids.includes('listings/v1~222~0'));
@@ -168,12 +197,159 @@ test('full scan against a fake eBay: signs in, searches each model, uses the sav
   assert.equal(plan.sets.at(-1)!.ifVersion, 7);
   // With the saved £300 benchmark, a £265 3080 is not a deal; the 3080 Ti at £360 is.
   assert.deepEqual(plan.newDeals.map((d) => d.id), ['v1~222~0']);
+  assert.equal(plan.sources.reddit, 'not set up');
+  assert.equal(plan.alerts.status, 'not set up');
+});
+
+test('a full page of results also fetches the auctions ending soonest', async () => {
+  const page = Array.from({ length: 100 }, (_, i) => item({ itemId: `v1|${1000 + i}|0`, title: 'RTX 3070 8GB', price: { value: '330', currency: 'GBP' } }));
+  const net = fakeNet((q, u) => {
+    if (q !== 'rtx 3070') return [];
+    if (u.searchParams.get('sort') === 'endingSoonest') {
+      assert.ok(u.searchParams.get('filter')!.includes('buyingOptions:{AUCTION}'));
+      return [item({ itemId: 'v1|9|0', title: 'RTX 3070 8GB', buyingOptions: ['AUCTION'], currentBidPrice: { value: '150', currency: 'GBP' }, bidCount: 3, itemEndDate: '2026-12-16T13:00:00Z' })];
+    }
+    return page;
+  });
+  const plan = await runScan({ clientId: 'id', clientSecret: 'secret', fetch: net.fetch, existing: [], settings: savedOnly(catalogue), meta: [], now: TODAY, env: {} });
+  const ending = net.calls.filter((c) => c.url.includes('sort=endingSoonest'));
+  assert.equal(ending.length, 1);
+  assert.ok(plan.sets.some((s) => s.path === 'listings/v1~9~0'));
+});
+
+test('saved benchmarks win, defaults fill gaps, and a saved blank never hides a default price', () => {
+  const defaults = catalogue;
+  const saved = [{ ...defaults[0]!, price: 111 }, { ...defaults[5]!, price: null }];
+  const merged = mergeBenchmarks(saved, defaults.map((d) => (d.id === defaults[5]!.id ? { ...d, price: 150 } : d)));
+  assert.equal(merged.find((b) => b.id === defaults[0]!.id)!.price, 111);
+  assert.equal(merged.find((b) => b.id === defaults[5]!.id)!.price, 150);
+  assert.equal(merged.length, defaults.length);
+});
+
+test('search words and price range for each kind of item', () => {
+  const s = searchesFromBenchmarks([
+    { id: 'a', kind: 'gpu', label: 'RTX 3060 8GB', model: '3060', variant: '', vramGb: 8, price: 200, lastUpdated: null },
+    { id: 'b', kind: 'gpu', label: 'RTX 3060 12GB', model: '3060', variant: '', vramGb: 12, price: 300, lastUpdated: null },
+    { id: 'c', kind: 'gpu', brand: 'amd', label: 'RX 7900 XTX 24GB', model: '7900', variant: 'xtx', vramGb: 24, price: 1000, lastUpdated: null },
+    { id: 'd', kind: 'ram', label: '32GB DDR5 laptop', generation: 'DDR5', totalGb: 32, sticks: 2, formFactor: 'laptop', price: 280, lastUpdated: null },
+    { id: 'e', kind: 'gpu', label: 'RTX 5090 32GB', model: '5090', variant: '', vramGb: 32, price: null, lastUpdated: null },
+  ]);
+  assert.deepEqual(s, [
+    { q: 'rtx 3060', categoryId: '27386', minPrice: 40, maxPrice: 300 },
+    { q: 'rx 7900 xtx', categoryId: '27386', minPrice: 200, maxPrice: 1000 },
+    { q: 'ddr5 32gb (sodimm, so-dimm, laptop)', categoryId: '170083', minPrice: 56, maxPrice: 280 },
+  ]);
+});
+
+test('a new deal is sent to Telegram once, and the alert time is saved', async () => {
+  const net = fakeNet(
+    (q) => (q === 'rtx 3080 ti' ? [item({ itemId: 'v1|222|0', title: 'RTX 3080 Ti 12GB', price: { value: '350', currency: 'GBP' } })] : []),
+    (url, body) => {
+      if (url.endsWith('/getUpdates')) return { ok: true, result: [{ message: { text: '/start', chat: { id: 42, type: 'private' } } }] };
+      if (url.endsWith('/sendMessage')) {
+        assert.equal(JSON.parse(body!).chat_id, '42');
+        return { ok: true, result: { message_id: 1 } };
+      }
+      return undefined;
+    },
+  );
+  const env = { TELEGRAM_BOT_TOKEN: 'BOT' };
+  const plan = await runScan({ clientId: 'id', clientSecret: 'secret', fetch: net.fetch, existing: [], settings: savedOnly(catalogue), meta: [], now: TODAY, env });
+  assert.deepEqual(plan.alerts.errors, []);
+  assert.equal(plan.alerts.sent, 1);
+  assert.equal(plan.alerts.status, 'on');
+  const listing = plan.sets.find((s) => s.path === 'listings/v1~222~0')!;
+  assert.equal(listing.body.alertedAt, TODAY.toISOString());
+  assert.deepEqual(plan.sets.find((s) => s.path === 'meta/telegram')!.body.chatId, '42');
+  // The token never ends up in what is stored.
+  assert.ok(!JSON.stringify(plan.sets).includes('BOT'));
+
+  // Next hour: already alerted, so nothing is sent.
+  const existing: ExistingDoc[] = [{ id: 'v1~222~0', version: 1, data: listing.body }];
+  const meta: ExistingDoc[] = [{ id: 'telegram', version: 1, data: { chatId: '42' } }];
+  const before = net.calls.length;
+  const again = await runScan({ clientId: 'id', clientSecret: 'secret', fetch: net.fetch, existing, settings: savedOnly(catalogue), meta, now: TODAY, env });
+  assert.equal(again.alerts.sent, 0);
+  assert.ok(!net.calls.slice(before).some((c) => c.url.includes('api.telegram.org')), 'no Telegram calls at all');
+});
+
+test('an auction deal is only sent once it ends within 6 hours', async () => {
+  const auction = (id: string, ends: string) =>
+    item({ itemId: id, title: 'RTX 3080 Ti 12GB', buyingOptions: ['AUCTION'], currentBidPrice: { value: '200', currency: 'GBP' }, bidCount: 2, itemEndDate: ends });
+  const sentTitles: string[] = [];
+  const net = fakeNet(
+    (q) => (q === 'rtx 3080 ti' ? [auction('v1|1|0', '2026-12-16T15:00:00Z'), auction('v1|2|0', '2026-12-19T12:00:00Z')] : []),
+    (url, body) => {
+      if (url.endsWith('/sendMessage')) {
+        sentTitles.push(JSON.parse(body!).text);
+        return { ok: true, result: {} };
+      }
+      return undefined;
+    },
+  );
+  const plan = await runScan({
+    clientId: 'id', clientSecret: 'secret', fetch: net.fetch, existing: [], settings: savedOnly(catalogue),
+    meta: [], now: TODAY, env: { TELEGRAM_BOT_TOKEN: 'BOT', TELEGRAM_CHAT_ID: '7' },
+  });
+  assert.equal(plan.alerts.sent, 1);
+  assert.equal(sentTitles.length, 1);
+  assert.match(sentTitles[0]!, /Ends in 3h 0m, 2 bids so far/);
+  assert.equal(plan.sets.find((s) => s.path === 'listings/v1~1~0')!.body.alertedAt, TODAY.toISOString());
+  assert.equal(plan.sets.find((s) => s.path === 'listings/v1~2~0')!.body.alertedAt, undefined);
+});
+
+test('a deal stored before alerts were on is sent, and marked without changing anything else', () => {
+  const data = { ...listing('d', 'RTX 3080 Ti 12GB', 300), verdict: 'deal', fetchedAt: '2026-12-15T00:00:00Z' };
+  const existing: ExistingDoc[] = [{ id: 'd', version: 4, data }];
+  const plan = buildPlan(existing, [listing('d', 'RTX 3080 Ti 12GB', 300)], catalogue, config, TODAY);
+  assert.equal(plan.sets.length, 0);
+  assert.deepEqual(plan.newDeals.map((d) => d.id), ['d']);
+  markAlerted(plan, existing, ['d'], TODAY);
+  assert.deepEqual(plan.sets, [{ path: 'listings/d', body: { ...data, alertedAt: TODAY.toISOString() }, ifVersion: 4 }]);
+});
+
+test('r/HardwareSwapUK posts are read through the official API when Reddit keys are set', async () => {
+  const net = fakeNet(
+    () => [],
+    (url, body) => {
+      if (url === 'https://www.reddit.com/api/v1/access_token') {
+        assert.equal(body, 'grant_type=client_credentials');
+        return { access_token: 'R' };
+      }
+      if (url.startsWith('https://oauth.reddit.com/r/HardwareSwapUK/new')) {
+        return {
+          data: {
+            children: [
+              { data: { id: 'abc', title: '[UK-Leeds] [H] RTX 3080 Ti [W] PayPal', selftext: 'Gigabyte RTX 3080 Ti 12GB Gaming OC - £340 shipped', permalink: '/r/HardwareSwapUK/comments/abc/x/', author: 'u1', created_utc: 1797500000 } },
+            ],
+          },
+        };
+      }
+      return undefined;
+    },
+  );
+  const env = { REDDIT_CLIENT_ID: 'rid', REDDIT_CLIENT_SECRET: 'rsecret' };
+  const plan = await runScan({ clientId: 'id', clientSecret: 'secret', fetch: net.fetch, existing: [], settings: savedOnly(catalogue), meta: [], now: TODAY, env });
+  assert.equal(plan.sources.reddit, 1);
+  const doc = plan.sets.find((s) => s.path === 'listings/reddit-abc-1')!;
+  assert.equal(doc.body.source, 'reddit');
+  assert.equal(doc.body.price, 340);
+  assert.equal(doc.body.url, 'https://www.reddit.com/r/HardwareSwapUK/comments/abc/x/');
+  assert.deepEqual(plan.newDeals.map((d) => d.id), ['reddit-abc-1']);
+});
+
+test('a Reddit failure is reported and keeps stored listings', async () => {
+  const net = fakeNet(() => [], (url) => (url.includes('reddit.com') ? undefined : undefined));
+  const existing: ExistingDoc[] = [{ id: 'gone', version: 1, data: { ...listing('gone', 'RTX 3090 24GB', 900) } }];
+  const plan = await runScan({ clientId: 'id', clientSecret: 'secret', fetch: net.fetch, existing, settings: savedOnly(catalogue), meta: [], now: TODAY, env: { REDDIT_CLIENT_ID: 'a', REDDIT_CLIENT_SECRET: 'b' } });
+  assert.equal(plan.sources.reddit, 'failed');
+  assert.equal(plan.deletes.length, 0);
 });
 
 test('a bad key gives a clear error', async () => {
   const fakeFetch: Fetch = async () => ({ ok: false, status: 401, json: async () => ({}), text: async () => '{"error":"invalid_client"}' });
   await assert.rejects(
-    runScan({ clientId: 'id', clientSecret: 'bad', fetch: fakeFetch, existing: [], settings: [], meta: [], now: TODAY }),
+    runScan({ clientId: 'id', clientSecret: 'bad', fetch: fakeFetch, existing: [], settings: [], meta: [], now: TODAY, env: {} }),
     /eBay sign-in failed \(401\)/,
   );
 });

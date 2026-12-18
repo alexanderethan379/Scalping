@@ -49,12 +49,16 @@ export interface Config {
 export interface GpuBenchmark {
   id: string;
   kind: 'gpu';
+  /** Missing means NVIDIA, as in benchmarks saved before AMD cards were added. */
+  brand?: 'nvidia' | 'amd';
   label: string;
   model: string;
   variant: string;
   vramGb: number;
   price: number | null;
   lastUpdated: string | null;
+  /** Where the price came from, e.g. "estimate: median of 24 eBay Buy It Now asks x 0.9". */
+  basis?: string;
 }
 
 export interface RamBenchmark {
@@ -67,6 +71,7 @@ export interface RamBenchmark {
   formFactor: 'desktop' | 'laptop';
   price: number | null;
   lastUpdated: string | null;
+  basis?: string;
 }
 
 export type Benchmark = GpuBenchmark | RamBenchmark;
