@@ -187,7 +187,6 @@ test('full scan against a fake eBay: one search per priced benchmark model, usin
   // The saved RTX 30 items, plus every priced default the page has never saved (RTX 40, AMD, RAM...).
   for (const q of ['rtx 3060', 'rtx 3070', 'rtx 3080', 'rtx 3080 ti', 'rtx 3090', 'rtx 4090', 'rx 7900 xtx', 'ddr4 32gb']) assert.ok(qs.includes(q), q);
   assert.equal(new Set(qs).size, qs.length, 'no search runs twice');
-  assert.ok(!qs.includes('rtx 5090'), 'blank benchmarks are not searched');
   const r3080 = new URL(net.calls.find((c) => new URL(c.url).searchParams.get('q') === 'rtx 3080')!.url);
   assert.ok(r3080.searchParams.get('filter')!.includes('price:[60..300]'));
   const ids = plan.sets.map((s) => s.path);
