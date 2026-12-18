@@ -1,6 +1,6 @@
 import type { Benchmark, GpuBenchmark, RamBenchmark } from '../types.ts';
 import { commonExclusion, gpuExclusion, readDescriptionDoubt } from './exclusions.ts';
-import { looksLikeGpu, parseGpu, type GpuParse } from './gpu.ts';
+import { gpuName, looksLikeGpu, parseGpu, type GpuParse } from './gpu.ts';
 import { looksLikeRam, parseRam, type RamParse } from './ram.ts';
 import { normalise } from './text.ts';
 
@@ -11,8 +11,7 @@ export type MatchResult =
   | { status: 'not_tracked'; reason: string; parsed?: GpuParse | RamParse };
 
 function describeGpu(p: GpuParse): string {
-  const variant = p.variant ? ` ${p.variant.replace('ti', 'Ti').replace('super', 'Super')}` : '';
-  return `RTX ${p.model}${variant}${p.vramGb ? ` ${p.vramGb}GB` : ''}`;
+  return `${gpuName(p.brand ?? 'nvidia', p.model ?? '?', p.variant)}${p.vramGb ? ` ${p.vramGb}GB` : ''}`;
 }
 
 function describeRam(p: RamParse): string {
@@ -32,10 +31,14 @@ function matchGpu(text: string, catalogue: readonly Benchmark[]): MatchResult {
   if (parsed.doubts.length > 0) {
     return { status: 'check_manually', reasons: parsed.doubts, notes: parsed.notes, parsed };
   }
-  // Every attribute must match exactly: 3080 is not 3080 Ti, 10GB is not 12GB.
+  // Every attribute must match exactly: 3080 is not 3080 Ti, 7900 XT is not 7900 XTX, 10GB is not 12GB.
   const hit = catalogue.find(
     (b): b is GpuBenchmark =>
-      b.kind === 'gpu' && b.model === parsed.model && b.variant === parsed.variant && b.vramGb === parsed.vramGb,
+      b.kind === 'gpu' &&
+      (b.brand ?? 'nvidia') === parsed.brand &&
+      b.model === parsed.model &&
+      b.variant === parsed.variant &&
+      b.vramGb === parsed.vramGb,
   );
   if (!hit) return { status: 'not_tracked', reason: `Not tracked: ${describeGpu(parsed)} has no benchmark entry`, parsed };
   return { status: 'matched', benchmark: hit, notes: parsed.notes, parsed };

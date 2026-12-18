@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { matchTitle, type MatchResult } from '../src/core/match/index.ts';
+import { loadBenchmarks } from '../src/core/config.ts';
 import { catalogue } from './helpers.ts';
+
+/** The full catalogue the live scan uses: RTX 20 to 50 series, AMD RX 6000 to 9000, DDR4 and DDR5 kits. */
+const full = loadBenchmarks().items;
 
 function matchedId(m: MatchResult): string | undefined {
   return m.status === 'matched' ? m.benchmark.id : undefined;
@@ -105,9 +109,66 @@ test('unclear GPU listings go to check manually', () => {
   for (const title of titles) assert.equal(matchTitle(title, catalogue).status, 'check_manually', title);
 });
 
-test('AMD cards and unrelated items are not tracked', () => {
+test('AMD cards are not tracked without an AMD benchmark, and unrelated items never are', () => {
   assert.equal(matchTitle('Sapphire Radeon RX 6800 XT 16GB', catalogue).status, 'not_tracked');
   assert.equal(matchTitle('Logitech G Pro mouse', catalogue).status, 'not_tracked');
+  assert.equal(matchTitle('Intel Arc B580 12GB', full).status, 'not_tracked');
+});
+
+test('AMD cards match their exact model: XT is not XTX, GRE is not XT', () => {
+  const cases: [string, string][] = [
+    ['Sapphire Radeon RX 6800 XT 16GB', 'rx-6800-xt-16gb'],
+    ['Sapphire NITRO+ AMD Radeon RX 7900 XTX 24GB', 'rx-7900-xtx-24gb'],
+    ['PowerColor Hellhound RX 7900 XT 20GB', 'rx-7900-xt-20gb'],
+    ['XFX RX 7900 GRE 16GB', 'rx-7900-gre-16gb'],
+    ['ASRock RX9070XT Steel Legend', 'rx-9070-xt-16gb'],
+    ['Gigabyte Radeon RX 6700 XT Gaming OC', 'rx-6700-xt-12gb'],
+    ['MSI RX 6800 Gaming X Trio 16GB', 'rx-6800-16gb'],
+  ];
+  for (const [title, id] of cases) assert.equal(matchedId(matchTitle(title, full)), id, title);
+  // Two sizes exist, and the title gives neither.
+  assert.equal(matchTitle('Sapphire Pulse RX 9060 XT', full).status, 'check_manually');
+  // An "XT" away from the number.
+  assert.equal(matchTitle('Sapphire RX 7900 24GB Nitro XT', full).status, 'check_manually');
+});
+
+test('RTX 20, 40 and 50 series match too', () => {
+  const cases: [string, string][] = [
+    ['ASUS RTX 2080 Ti 11GB Strix', 'rtx-2080-ti-11gb'],
+    ['MSI RTX 4070 Ti Super 16GB Ventus', 'rtx-4070-ti-super-16gb'],
+    ['Zotac RTX 4060 Ti 16GB', 'rtx-4060-ti-16gb'],
+    ['NVIDIA GeForce RTX 5080 Founders Edition', 'rtx-5080-16gb'],
+    ['Palit RTX 4090 GameRock OC 24GB', 'rtx-4090-24gb'],
+  ];
+  for (const [title, id] of cases) assert.equal(matchedId(matchTitle(title, full)), id, title);
+});
+
+test('a RAM speed such as 6600MHz is never read as an AMD card', () => {
+  assert.equal(matchedId(matchTitle('G.Skill Trident Z5 32GB (2x16GB) DDR5 6600MHz', full)), 'ddr5-32gb-2x16');
+  assert.equal(matchedId(matchTitle('Kingston Fury 32GB 2x16GB DDR5 7600 MT/s RAM', full)), 'ddr5-32gb-2x16');
+});
+
+test('boards with the chips removed, shells and non-functional cards are excluded', () => {
+  const titles = [
+    'ASUS TUF Gaming GeForce RTX 5090 OC 32GB GDDR7-GPUcore & VRAM missing from board',
+    '@NO CHIP!/NO VRAM!/NO RETURNS@ PALIT RTX 5090 GAMEROCK 32GB GDDR7 Graphics Card',
+    'RTX 5090 PALIT GameRock with box, PCB, RGB REMOTE & App control(non-functional!)',
+    'Palit GeForce RTX 5090 GameRock  Case.',
+    'ASUS ROG RTX Astral 5090 LC OC – Brand New Heatsink + PCB (NO GPU CORE)',
+    'Various Empty Rtx 4090 And 5090 Boxes',
+    'GIGABYTE GeForce RTX 2080 Ti Windforce OC 11GB GDDR6 RGB HDMI DP USB-C Parts',
+  ];
+  for (const title of titles) assert.equal(matchTitle(title, full).status, 'excluded', title);
+});
+
+test('RAM: DDR4, larger DDR5 and laptop kits match when they have a benchmark', () => {
+  const cases: [string, string][] = [
+    ['Corsair Vengeance LPX 32GB (2x16GB) DDR4 3200MHz', 'ddr4-32gb-2x16'],
+    ['Crucial 16GB (2x8GB) DDR4 3200 SODIMM laptop memory', 'ddr4-16gb-2x8-laptop'],
+    ['G.Skill Flare X5 64GB (2x32GB) DDR5 6000', 'ddr5-64gb-2x32'],
+    ['Crucial 32GB (2x16GB) DDR5 SODIMM laptop memory', 'ddr5-32gb-2x16-laptop'],
+  ];
+  for (const [title, id] of cases) assert.equal(matchedId(matchTitle(title, full)), id, title);
 });
 
 test('RAM: DDR5 2x16GB kit matches, in many spellings', () => {

@@ -1,0 +1,6 @@
+{
+  "notes": "Telegram deal alerts. At most maxPerRun messages per scan, best profit first; any more are counted in one extra message with a link to the dashboard. Auctions are only sent once they end within auctionAlertHours, since an early bid is not the final price.",
+  "maxPerRun": 10,
+  "auctionAlertHours": 6,
+  "dashboardUrl": "https://claude.ai/artifact/GEBC8SD6xmuJwPSGoYizEa"
+}

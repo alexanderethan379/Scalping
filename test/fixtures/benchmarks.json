@@ -1,0 +1,11 @@
+{
+  "notes": "Typical used sold price in GBP. Edit price and lastUpdated (YYYY-MM-DD) when you check sold listings. A null price means needs benchmark: the item is never scored.",
+  "items": [
+    { "id": "rtx-3060-12gb", "kind": "gpu", "label": "RTX 3060 12GB", "model": "3060", "variant": "", "vramGb": 12, "price": 299, "lastUpdated": "2026-12-16" },
+    { "id": "rtx-3070-8gb", "kind": "gpu", "label": "RTX 3070 8GB", "model": "3070", "variant": "", "vramGb": 8, "price": 289, "lastUpdated": "2026-12-16" },
+    { "id": "rtx-3080-10gb", "kind": "gpu", "label": "RTX 3080 10GB", "model": "3080", "variant": "", "vramGb": 10, "price": 400, "lastUpdated": "2026-12-16" },
+    { "id": "rtx-3080-ti-12gb", "kind": "gpu", "label": "RTX 3080 Ti 12GB", "model": "3080", "variant": "ti", "vramGb": 12, "price": 500, "lastUpdated": "2026-12-16" },
+    { "id": "rtx-3090-24gb", "kind": "gpu", "label": "RTX 3090 24GB", "model": "3090", "variant": "", "vramGb": 24, "price": 1180, "lastUpdated": "2026-12-16" },
+    { "id": "ddr5-32gb-2x16", "kind": "ram", "label": "32GB DDR5 (2x16GB)", "generation": "DDR5", "totalGb": 32, "sticks": 2, "formFactor": "desktop", "price": null, "lastUpdated": null }
+  ]
+}

@@ -10,12 +10,21 @@ const COMMON_RULES: readonly Rule[] = [
   {
     reason: 'faulty or for spares',
     phrases: [
-      'faulty', 'broken', 'spares', 'spare', 'for parts', 'parts only', 'for repair', 'repair',
+      'faulty', 'broken', 'spares', 'spare', 'for parts', 'parts only', 'parts', 'for repair', 'repair',
       'dead', 'not working', 'doesnt work', 'does not work',
       'artifacting', 'artefacting', 'artifacts', 'artefacts',
       'fault', 'faults', 'intermittent', 'no display', 'no image', 'no signal', 'no video', 'no output',
       'black screen', 'code 43', 'error 43', 'overheating', 'overheats', 'crashing', 'crashes',
       'damaged', 'damage', 'cracked', 'burnt', 'burned', 'water damage', 'surge damaged',
+      'non functional', 'nonfunctional', 'not functional', 'non working', 'nonworking',
+    ],
+  },
+  {
+    reason: 'chips missing (board or shell only)',
+    phrases: [
+      'no chip', 'no chips', 'no core', 'no gpu', 'no vram', 'no memory chips', 'without core', 'without chip',
+      'chip missing', 'chips missing', 'core missing', 'vram missing', 'gpu missing', 'missing core', 'missing chip',
+      'missing chips', 'missing vram', 'missing gpu', 'pcb only', 'board only',
     ],
   },
   { reason: 'untested', phrases: ['untested', 'not tested', 'unable to test', 'cant test', 'cannot test'] },
@@ -45,6 +54,7 @@ const GPU_RULES: readonly Rule[] = [
     ],
   },
   { reason: 'backplate', phrases: ['backplate', 'back plate'] },
+  { reason: 'case, shell or bare board, not a working card', phrases: ['case', 'shell', 'empty', 'pcb'] },
   { reason: 'water block', phrases: ['water block', 'waterblock', 'water cooling block', 'ek block'] },
 ];
 
