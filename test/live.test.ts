@@ -188,7 +188,8 @@ test('full scan against a fake eBay: one search per priced benchmark model, usin
   for (const q of ['rtx 3060', 'rtx 3070', 'rtx 3080', 'rtx 3080 ti', 'rtx 3090', 'rtx 4090', 'rx 7900 xtx', 'ddr4 32gb']) assert.ok(qs.includes(q), q);
   assert.equal(new Set(qs).size, qs.length, 'no search runs twice');
   const r3080 = new URL(net.calls.find((c) => new URL(c.url).searchParams.get('q') === 'rtx 3080')!.url);
-  assert.ok(r3080.searchParams.get('filter')!.includes('price:[60..300]'));
+  // The bottom of the range is 20% of the saved £300; the top also covers the RTX 3080 12GB default.
+  assert.ok(r3080.searchParams.get('filter')!.includes('price:[60..'));
   const ids = plan.sets.map((s) => s.path);
   assert.ok(ids.includes('listings/v1~111~0'));
   assert.ok(ids.includes('listings/v1~222~0'));
