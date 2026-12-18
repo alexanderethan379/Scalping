@@ -21,8 +21,9 @@
       "model": "2060",
       "variant": "",
       "vramGb": 12,
-      "price": null,
-      "lastUpdated": null
+      "price": 220,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 1 clean used listing on eBay UK, so RTX 2060 Super 8GB £220 x 1"
     },
     {
       "id": "rtx-2060-super-8gb",
@@ -104,8 +105,9 @@
       "model": "3060",
       "variant": "",
       "vramGb": 8,
-      "price": null,
-      "lastUpdated": null
+      "price": 260,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 0 clean used listings on eBay UK, so RTX 3060 12GB £305 x 0.85"
     },
     {
       "id": "rtx-3060-12gb",
@@ -175,8 +177,9 @@
       "model": "3080",
       "variant": "",
       "vramGb": 12,
-      "price": null,
-      "lastUpdated": null
+      "price": 475,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 3 listings gave £665, too far from its peer, so RTX 3080 10GB £425 x 1.12"
     },
     {
       "id": "rtx-3080-ti-12gb",
@@ -366,8 +369,9 @@
       "model": "5060",
       "variant": "ti",
       "vramGb": 16,
-      "price": null,
-      "lastUpdated": null
+      "price": 690,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: only 3 used eBay Buy It Now asks, median x 0.9"
     },
     {
       "id": "rtx-5070-12gb",
@@ -413,8 +417,9 @@
       "model": "5090",
       "variant": "",
       "vramGb": 32,
-      "price": null,
-      "lastUpdated": null
+      "price": 5315,
+      "lastUpdated": "2026-12-18",
+      "basis": "estimate: median of 30 used eBay Buy It Now asks x 0.9"
     },
     {
       "id": "rx-6600-8gb",
@@ -448,8 +453,9 @@
       "model": "6650",
       "variant": "xt",
       "vramGb": 8,
-      "price": null,
-      "lastUpdated": null
+      "price": 275,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 1 clean used listing on eBay UK, so RX 6600 XT 8GB £260 x 1.05"
     },
     {
       "id": "rx-6700-10gb",
@@ -459,8 +465,9 @@
       "model": "6700",
       "variant": "",
       "vramGb": 10,
-      "price": null,
-      "lastUpdated": null
+      "price": 305,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 0 clean used listings on eBay UK, so RX 6700 XT 12GB £360 x 0.85"
     },
     {
       "id": "rx-6700-xt-12gb",
@@ -530,8 +537,9 @@
       "model": "6950",
       "variant": "xt",
       "vramGb": 16,
-      "price": null,
-      "lastUpdated": null
+      "price": 605,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: only 3 used eBay Buy It Now asks, median x 0.9"
     },
     {
       "id": "rx-7600-8gb",
@@ -541,8 +549,9 @@
       "model": "7600",
       "variant": "",
       "vramGb": 8,
-      "price": null,
-      "lastUpdated": null
+      "price": 305,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 2 clean used listings on eBay UK, so RX 7600 XT 16GB £380 x 0.8"
     },
     {
       "id": "rx-7600-xt-16gb",
@@ -564,8 +573,9 @@
       "model": "7700",
       "variant": "xt",
       "vramGb": 12,
-      "price": null,
-      "lastUpdated": null
+      "price": 415,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 0 clean used listings on eBay UK, so RX 6700 XT 12GB £360 x 1.15"
     },
     {
       "id": "rx-7800-xt-16gb",
@@ -575,8 +585,9 @@
       "model": "7800",
       "variant": "xt",
       "vramGb": 16,
-      "price": null,
-      "lastUpdated": null
+      "price": 510,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 2 clean used listings on eBay UK, so RX 6800 XT 16GB £485 x 1.05"
     },
     {
       "id": "rx-7900-gre-16gb",
@@ -586,8 +597,9 @@
       "model": "7900",
       "variant": "gre",
       "vramGb": 16,
-      "price": null,
-      "lastUpdated": null
+      "price": 560,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 1 clean used listing on eBay UK, so RX 6800 XT 16GB £485 x 1.15"
     },
     {
       "id": "rx-7900-xt-20gb",
@@ -597,8 +609,9 @@
       "model": "7900",
       "variant": "xt",
       "vramGb": 20,
-      "price": null,
-      "lastUpdated": null
+      "price": 730,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: 2 clean used listings on eBay UK, so RX 7900 XTX 24GB £1045 x 0.7"
     },
     {
       "id": "rx-7900-xtx-24gb",
@@ -620,8 +633,9 @@
       "model": "9060",
       "variant": "xt",
       "vramGb": 8,
-      "price": null,
-      "lastUpdated": null
+      "price": 385,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: only 3 used eBay Buy It Now asks, median x 0.9"
     },
     {
       "id": "rx-9060-xt-16gb",
@@ -643,8 +657,9 @@
       "model": "9070",
       "variant": "",
       "vramGb": 16,
-      "price": null,
-      "lastUpdated": null
+      "price": 725,
+      "lastUpdated": "2026-12-18",
+      "basis": "low confidence: only 3 used eBay Buy It Now asks, median x 0.9"
     },
     {
       "id": "rx-9070-xt-16gb",
