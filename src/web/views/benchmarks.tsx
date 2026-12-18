@@ -1,60 +1,12 @@
 import { useEffect, useState } from 'react';
 import { benchmarkAge } from '../../core/benchmarks.ts';
 import type { Benchmark } from '../../core/types.ts';
-import { gbp, localToday, num } from '../format.ts';
+import { localToday, num } from '../format.ts';
+import { buildItem, NEW, VARIANTS, type NewItem } from '../benchItem.ts';
 import type { AppData } from '../main.tsx';
 import { DEFAULT_BENCHMARKS } from '../model.ts';
 import { saveDoc, toJsonBody } from '../store.ts';
 
-interface NewItem {
-  kind: 'gpu' | 'ram';
-  model: string;
-  variant: string;
-  vram: string;
-  generation: 'DDR4' | 'DDR5';
-  total: string;
-  sticks: string;
-  formFactor: 'desktop' | 'laptop';
-  price: string;
-}
-const NEW: NewItem = { kind: 'gpu', model: '', variant: '', vram: '', generation: 'DDR5', total: '', sticks: '2', formFactor: 'desktop', price: '' };
-
-function buildItem(n: NewItem): Benchmark | string {
-  const price = n.price.trim() === '' ? null : num(n.price);
-  if (price === undefined) return 'Price must be a number, or blank for needs benchmark.';
-  const today = localToday();
-  if (n.kind === 'gpu') {
-    const vram = num(n.vram);
-    if (!/^\d{4}$/.test(n.model.trim()) || vram === undefined) return 'Enter a 4-digit model number (e.g. 4070) and the memory size in GB.';
-    const variant = n.variant;
-    const vLabel = variant ? ` ${variant.replace('ti', 'Ti').replace('super', 'Super')}` : '';
-    return {
-      id: `rtx-${n.model}${variant ? `-${variant.replace(' ', '-')}` : ''}-${vram}gb`,
-      kind: 'gpu',
-      label: `RTX ${n.model}${vLabel} ${vram}GB`,
-      model: n.model.trim(),
-      variant,
-      vramGb: vram,
-      price,
-      lastUpdated: price === null ? null : today,
-    };
-  }
-  const total = num(n.total);
-  const sticks = num(n.sticks);
-  if (total === undefined || sticks === undefined || sticks < 1) return 'Enter the total GB and number of sticks.';
-  const per = total / sticks;
-  return {
-    id: `${n.generation.toLowerCase()}-${total}gb-${sticks}x${per}${n.formFactor === 'laptop' ? '-sodimm' : ''}`,
-    kind: 'ram',
-    label: `${total}GB ${n.generation} (${sticks}x${per}GB)${n.formFactor === 'laptop' ? ' SO-DIMM' : ''}`,
-    generation: n.generation,
-    totalGb: total,
-    sticks,
-    formFactor: n.formFactor,
-    price,
-    lastUpdated: price === null ? null : today,
-  };
-}
 
 export function BenchmarksView({ data }: { data: AppData }) {
   const [items, setItems] = useState<Benchmark[]>(data.benchmarks);
@@ -134,24 +86,26 @@ export function BenchmarksView({ data }: { data: AppData }) {
           <div className="row">
             <label>
               Type
-              <select id="nb-kind" value={adding.kind} onChange={(e) => setAdding({ ...adding, kind: e.target.value as NewItem['kind'] })}>
-                <option value="gpu">NVIDIA graphics card</option>
+              <select id="nb-kind" value={adding.kind} onChange={(e) => setAdding({ ...adding, kind: e.target.value as NewItem['kind'], variant: '' })}>
+                <option value="nvidia">NVIDIA graphics card</option>
+                <option value="amd">AMD graphics card</option>
                 <option value="ram">RAM</option>
               </select>
             </label>
-            {adding.kind === 'gpu' ? (
+            {adding.kind !== 'ram' ? (
               <>
                 <label>
                   Model
-                  <input id="nb-model" value={adding.model} placeholder="4070" onChange={(e) => setAdding({ ...adding, model: e.target.value })} />
+                  <input id="nb-model" value={adding.model} placeholder={adding.kind === 'amd' ? '7800' : '4070'} onChange={(e) => setAdding({ ...adding, model: e.target.value })} />
                 </label>
                 <label>
                   Version
                   <select id="nb-variant" value={adding.variant} onChange={(e) => setAdding({ ...adding, variant: e.target.value })}>
-                    <option value="">Standard</option>
-                    <option value="ti">Ti</option>
-                    <option value="super">Super</option>
-                    <option value="ti super">Ti Super</option>
+                    {VARIANTS[adding.kind].map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label>
@@ -218,7 +172,10 @@ export function BenchmarksView({ data }: { data: AppData }) {
                 b.price === null ? 'Needs benchmark' : age.stale ? (age.ageDays === null ? 'No date' : `${age.ageDays} days old`) : age.ageDays === 0 ? 'Checked today' : `${age.ageDays}d old`;
               return (
                 <tr key={b.id} className={b.price === null || age.stale ? 'flag' : ''}>
-                  <td>{b.label}</td>
+                  <td>
+                    {b.label}
+                    {b.basis && <small className="basis">{b.basis}</small>}
+                  </td>
                   <td>
                     <input
                       id={`bp-${b.id}`}
@@ -268,7 +225,8 @@ export function BenchmarksView({ data }: { data: AppData }) {
         </table>
       </div>
       <p className="muted small">
-        Starting prices: RTX 3060 12GB {gbp(299)}, 3070 8GB {gbp(289)}, 3080 10GB {gbp(400)}, 3080 Ti 12GB {gbp(500)}, 3090 24GB {gbp(1180)}.
+        Starting prices marked "estimate" come from used eBay Buy It Now asking prices, not sold prices, so check them against eBay sold listings
+        before you rely on them. A starting item whose price you blank goes back to its starting price; give it your own price instead.
       </p>
     </section>
   );
