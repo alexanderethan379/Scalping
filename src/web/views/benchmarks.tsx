@@ -4,6 +4,7 @@ import type { Benchmark } from '../../core/types.ts';
 import { gbp, localToday, num } from '../format.ts';
 import type { AppData } from '../main.tsx';
 import { DEFAULT_BENCHMARKS } from '../model.ts';
+import { saveDoc, toJsonBody } from '../store.ts';
 
 interface NewItem {
   kind: 'gpu' | 'ram';
@@ -59,6 +60,8 @@ export function BenchmarksView({ data }: { data: AppData }) {
   const [items, setItems] = useState<Benchmark[]>(data.benchmarks);
   const [dirty, setDirty] = useState(false);
   const [status, setStatus] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
   const [adding, setAdding] = useState<NewItem>();
   const [addError, setAddError] = useState<string>();
   // Prices as typed, so "29." can become "29.5".
@@ -79,10 +82,15 @@ export function BenchmarksView({ data }: { data: AppData }) {
   };
 
   async function save() {
-    if (!data.db) return;
-    await data.db.doc('settings/benchmarks').set({ items, updatedAt: new Date().toISOString() });
+    if (saving) return;
+    setSaving(true);
+    setError(undefined);
+    const body = toJsonBody({ items, updatedAt: new Date().toISOString() });
+    const r = await saveDoc(data.dbState, (db) => db.doc('settings/benchmarks').set(body));
+    setSaving(false);
+    if (!r.ok) return setError(r.message);
     setDirty(false);
-    setStatus('Saved. Deals are re-scored with the new prices.');
+    setStatus('Saved. Deals are re-scored with the new prices, and the hourly eBay scan uses them from its next run.');
   }
 
   function add() {
@@ -96,7 +104,7 @@ export function BenchmarksView({ data }: { data: AppData }) {
     setAddError(undefined);
   }
 
-  const canSave = dirty && Boolean(data.db) && data.benchmarksLoaded;
+  const canSave = dirty && !saving && Boolean(data.db) && data.benchmarksLoaded;
 
   return (
     <section aria-labelledby="bench-h">
@@ -107,7 +115,7 @@ export function BenchmarksView({ data }: { data: AppData }) {
             Add an item
           </button>
           <button type="button" onClick={save} disabled={!canSave}>
-            Save changes
+            {saving ? 'Saving…' : 'Save changes'}
           </button>
         </div>
       </div>
@@ -115,8 +123,10 @@ export function BenchmarksView({ data }: { data: AppData }) {
         Typical used sold price, from eBay sold listings. The eBay API has no sold prices, so these are yours to keep current. Anything over{' '}
         {data.config.benchmarkMaxAgeDays} days old is flagged. Leave the price blank to mark an item as needs benchmark: it is then never scored.
       </p>
+      {!data.benchmarksLoaded && data.db && <p className="muted">Waiting for your saved benchmarks to load before you can save.</p>}
       {dirty && <p className="note">You have unsaved changes.</p>}
-      {status && <p className="ok">{status}</p>}
+      {status && <p className="ok" role="status">{status}</p>}
+      {error && <p className="note warn" role="alert">{error}</p>}
 
       {adding && (
         <form className="panel editor" onSubmit={(e) => (e.preventDefault(), add())}>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { saveDoc, toJsonBody } from '../store.ts';
 import { SOURCES } from '../../core/sources.ts';
 import { ebaySellingFees } from '../../core/fees.ts';
 import type { AllowanceStatus } from '../../core/tradingAllowance.ts';
@@ -42,6 +43,7 @@ const toDraft = (t?: Trade): Draft => ({
 export function LogView({ data, allowance }: { data: AppData; allowance: AllowanceStatus }) {
   const [editing, setEditing] = useState<string | 'new' | undefined>();
   const [confirmDelete, setConfirmDelete] = useState<string>();
+  const [deleteError, setDeleteError] = useState<string>();
   const rows = [...data.trades].sort((a, b) => (b.soldAt ?? b.boughtAt).localeCompare(a.soldAt ?? a.boughtAt));
   const soldRows = rows.filter((t) => t.salePrice !== undefined);
   const realised = soldRows.reduce((s, t) => s + (tradeProfit(t) ?? 0), 0);
@@ -57,6 +59,11 @@ export function LogView({ data, allowance }: { data: AppData; allowance: Allowan
         </button>
       </div>
 
+      {deleteError && (
+        <p className="note warn" role="alert">
+          {deleteError}
+        </p>
+      )}
       <div className="allow panel">
         <div>
           <span className="fl">Gross sales since {new Date(allowance.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
@@ -129,7 +136,12 @@ export function LogView({ data, allowance }: { data: AppData; allowance: Allowan
                     </button>
                     {confirmDelete === t.id ? (
                       <>
-                        <button type="button" className="danger" onClick={() => data.db?.collection('trades').doc(t.id).delete()}>
+                        <button type="button" className="danger" onClick={async () => {
+                            const r = await saveDoc(data.dbState, (db) => db.collection('trades').doc(t.id).delete());
+                            setDeleteError(r.ok ? undefined : r.message.replace('Not saved', 'Not deleted'));
+                            setConfirmDelete(undefined);
+                          }}
+                        >
                           Delete
                         </button>
                         <button type="button" className="ghost" onClick={() => setConfirmDelete(undefined)}>
@@ -157,12 +169,15 @@ function AllowanceLimit({ data }: { data: AppData }) {
   const [saved, setSaved] = useState(false);
   const n = num(value);
   const changed = n !== undefined && n !== data.config.tradingAllowance.limit;
+  const [error, setError] = useState<string>();
   async function save() {
     if (!data.db || n === undefined) return;
     const config = structuredClone(data.config);
     config.tradingAllowance.limit = n;
-    await data.db.doc('settings/config').set({ config, updatedAt: new Date().toISOString() });
-    setSaved(true);
+    const body = toJsonBody({ config, updatedAt: new Date().toISOString() });
+    const r = await saveDoc(data.dbState, (db) => db.doc('settings/config').set(body));
+    setSaved(r.ok);
+    setError(r.ok ? undefined : r.message);
   }
   return (
     <form className="limit" onSubmit={(e) => (e.preventDefault(), void save())}>
@@ -174,6 +189,7 @@ function AllowanceLimit({ data }: { data: AppData }) {
         Save limit
       </button>
       {saved && <span className="ok">Saved</span>}
+      {error && <span className="warnc" role="alert">{error}</span>}
     </form>
   );
 }
@@ -206,8 +222,11 @@ function TradeEditor({ data, trade, onDone }: { data: AppData; trade?: Row; onDo
           }
         : {}),
     };
-    const ref = trade ? data.db!.collection('trades').doc(trade.id) : data.db!.collection('trades').doc();
-    await ref.set(body as unknown as Record<string, unknown>);
+    const json = toJsonBody(body);
+    // One id per save, so a retried write can't create a second copy.
+    const ref = data.db && (trade ? data.db.collection('trades').doc(trade.id) : data.db.collection('trades').doc());
+    const r = await saveDoc(data.dbState, () => ref!.set(json));
+    if (!r.ok) return setError(r.message);
     onDone();
   }
 

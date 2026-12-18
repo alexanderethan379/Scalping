@@ -176,3 +176,64 @@ export function useDocument<T>(db: Db | undefined, path: string): Loaded<T | und
   }, [db, path]);
   return state;
 }
+
+export type SaveResult = { ok: true } | { ok: false; message: string };
+
+const SAVE_TIMEOUT_MS = 15_000;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Plain JSON only: the store rejects undefined values, NaN and other non-JSON data. */
+export function toJsonBody(body: object): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(body, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? null : v)));
+}
+
+export function saveErrorMessage(e: unknown): string {
+  const code = (e as { code?: string } | undefined)?.code;
+  switch (code) {
+    case 'invalid_argument':
+      return "Not saved: your account isn't allowed to change this page's data. Open the page on claude.ai, signed in to the account that owns it.";
+    case 'resource_exhausted':
+      return 'Not saved: too many saves at once. Wait a few seconds and try again.';
+    case 'quota_exceeded':
+      return "Not saved: the page's storage is full.";
+    case 'revoked':
+    case 'not_granted':
+    case 'capability_disabled':
+    case 'capability_removed':
+      return 'Not saved: this view lost its connection to your saved data. Reload the page and try again.';
+    case 'timeout':
+      return 'Not confirmed: your saved data did not answer. Check your connection, reload the page and look again before trying once more.';
+    default:
+      return "Not saved: your saved data couldn't be reached. Try again in a minute.";
+  }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject({ code: 'timeout' }), ms)));
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Writes one whole document and says plainly whether it was saved.
+ * Refuses in a view without the page's storage, where a write would be lost on reload.
+ * Retries once on a passing outage, as the store asks.
+ */
+export async function saveDoc(state: DbState, write: (db: Db) => Promise<void>, ms = SAVE_TIMEOUT_MS): Promise<SaveResult> {
+  if (!state || state.mode !== 'live') {
+    return { ok: false, message: "Not saved: this view can't keep changes. Open the page on claude.ai, signed in, to save." };
+  }
+  try {
+    await withTimeout(write(state.db), ms);
+    return { ok: true };
+  } catch (e) {
+    if ((e as { code?: string })?.code !== 'unavailable') return { ok: false, message: saveErrorMessage(e) };
+  }
+  await wait(500 + Math.random() * 1000);
+  try {
+    await withTimeout(write(state.db), ms);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, message: saveErrorMessage(e) };
+  }
+}

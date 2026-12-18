@@ -4,6 +4,7 @@ import { ebaySellingFees } from '../../core/fees.ts';
 import { gbp, num } from '../format.ts';
 import type { AppData } from '../main.tsx';
 import { DEFAULT_CONFIG } from '../model.ts';
+import { saveDoc, toJsonBody } from '../store.ts';
 
 type Field = { key: string; label: string; get: (c: Config) => number; put: (c: Config, v: number) => void; pct?: boolean; help?: string };
 
@@ -55,6 +56,8 @@ export function SettingsView({ data }: { data: AppData }) {
   const [sellerType, setSellerType] = useState(data.config.selling.sellerType);
   const [assumePrivate, setAssumePrivate] = useState(data.config.buying.ebayBuyerProtection.assumePrivateWhenUnknown);
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
   const [status, setStatus] = useState<string>();
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -79,14 +82,19 @@ export function SettingsView({ data }: { data: AppData }) {
   const preview = build();
 
   async function save(config: Config) {
-    if (!data.db) return;
-    await data.db.doc('settings/config').set({ config, updatedAt: new Date().toISOString() });
+    if (saving) return;
+    setSaving(true);
+    setError(undefined);
+    const body = toJsonBody({ config, updatedAt: new Date().toISOString() });
+    const r = await saveDoc(data.dbState, (db) => db.doc('settings/config').set(body));
+    setSaving(false);
+    if (!r.ok) return setError(r.message);
     setDirty(false);
-    setStatus('Saved. Every listing is re-scored with these settings.');
+    setStatus('Saved. Every listing is re-scored with these settings, and the hourly eBay scan uses them from its next run.');
   }
 
-  const touch = () => (setDirty(true), setStatus(undefined));
-  const canSave = dirty && typeof preview !== 'string' && Boolean(data.db) && data.configLoaded;
+  const touch = () => (setDirty(true), setStatus(undefined), setError(undefined));
+  const canSave = dirty && !saving && typeof preview !== 'string' && Boolean(data.db) && data.configLoaded;
 
   return (
     <section aria-labelledby="set-h">
@@ -108,11 +116,13 @@ export function SettingsView({ data }: { data: AppData }) {
             </button>
           )}
           <button type="button" onClick={() => typeof preview !== 'string' && void save(preview)} disabled={!canSave}>
-            Save settings
+            {saving ? 'Saving…' : 'Save settings'}
           </button>
         </div>
       </div>
-      {status && <p className="ok">{status}</p>}
+      {!data.configLoaded && data.db && <p className="muted">Waiting for your saved settings to load before you can save.</p>}
+      {status && <p className="ok" role="status">{status}</p>}
+      {error && <p className="note warn" role="alert">{error}</p>}
       {typeof preview === 'string' && <p className="neg">{preview}</p>}
       {typeof preview !== 'string' && (
         <p className="note">

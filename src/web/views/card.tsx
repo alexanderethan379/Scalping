@@ -1,6 +1,6 @@
 import { VERDICT_LABELS, type Evaluation } from '../../core/evaluate.ts';
 import { SOURCES } from '../../core/sources.ts';
-import { ago, gbp, pct, safeUrl, until } from '../format.ts';
+import { ago, gbp, pct, safeUrl, until, when } from '../format.ts';
 
 const SOURCE: Record<string, string> = Object.fromEntries(SOURCES.map((s) => [s.id, s.short]));
 
@@ -20,6 +20,12 @@ export function ListingCard({ e, now, compact }: { e: Evaluation; now: Date; com
         <span className="src">{SOURCE[l.source] ?? l.source}</span>
       </div>
       <h3>{url ? <a href={url}>{l.title}</a> : l.title}</h3>
+      <p className="times">
+        <span>
+          Listed {l.listedAt ? `${when(l.listedAt)} (${ago(l.listedAt, now)} ago)` : 'date not given'}
+        </span>
+        {e.isAuction && l.endsAt && <span>Ends {when(l.endsAt)}</span>}
+      </p>
 
       <dl className="nums">
         <div>
@@ -72,7 +78,6 @@ export function ListingCard({ e, now, compact }: { e: Evaluation; now: Date; com
           {l.sellerFeedbackScore !== undefined && ` · feedback ${l.sellerFeedbackScore.toLocaleString('en-GB')}`}
           {l.sellerFeedbackPercent !== undefined && ` (${l.sellerFeedbackPercent}%)`}
           {l.sellerType && l.sellerType !== 'unknown' && ` · ${l.sellerType} seller`}
-          {l.listedAt && ` · listed ${ago(l.listedAt, now)} ago`}
         </p>
       )}
 

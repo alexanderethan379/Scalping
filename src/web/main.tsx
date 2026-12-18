@@ -5,7 +5,7 @@ import { staleBenchmarks } from '../core/benchmarks.ts';
 import { allowanceStatus } from '../core/tradingAllowance.ts';
 import type { Benchmark, Config, Listing } from '../core/types.ts';
 import { DEFAULT_BENCHMARKS, DEFAULT_CONFIG, mergeDefaults, type Trade } from './model.ts';
-import { useCollection, useDb, useDocument, type Db } from './store.ts';
+import { useCollection, useDb, useDocument, type Db, type DbState } from './store.ts';
 import { sourceLine, type ScanMeta } from './sourceLine.ts';
 import { DealsView } from './views/deals.tsx';
 import { CheckView } from './views/check.tsx';
@@ -49,6 +49,7 @@ function useNow(ms = 60_000): Date {
 
 export interface AppData {
   db?: Db;
+  dbState: DbState;
   live: boolean;
   config: Config;
   configLoaded: boolean;
@@ -88,6 +89,7 @@ function App() {
 
   const data: AppData = {
     db,
+    dbState,
     live: dbState?.mode === 'live',
     config,
     configLoaded: configDoc.loaded,

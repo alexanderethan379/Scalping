@@ -76,18 +76,26 @@ export function matchTitle(title: string, catalogue: readonly Benchmark[]): Matc
   return result;
 }
 
-function matchKind(text: string, catalogue: readonly Benchmark[]): MatchResult {
+export type ProductKind = 'gpu' | 'ram' | 'both' | 'neither';
+
+/** Whether a normalised title reads as a graphics card, RAM, both (a bundle or PC) or neither. */
+export function productKind(text: string): ProductKind {
   const gpu = looksLikeGpu(text);
   const ram = / ddr \d /.test(text) || (!gpu && looksLikeRam(text));
-  if (gpu && ram) {
+  return gpu && ram ? 'both' : gpu ? 'gpu' : ram ? 'ram' : 'neither';
+}
+
+function matchKind(text: string, catalogue: readonly Benchmark[]): MatchResult {
+  const kind = productKind(text);
+  if (kind === 'both') {
     return {
       status: 'check_manually',
       reasons: ['Title mentions both a graphics card and RAM, so it may be a bundle or a full PC'],
       notes: [],
     };
   }
-  if (gpu) return matchGpu(text, catalogue);
-  if (ram) return matchRam(text, catalogue);
+  if (kind === 'gpu') return matchGpu(text, catalogue);
+  if (kind === 'ram') return matchRam(text, catalogue);
   return { status: 'not_tracked', reason: 'Not tracked: not a graphics card or RAM listing' };
 }
 
