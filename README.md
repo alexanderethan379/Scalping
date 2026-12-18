@@ -67,6 +67,9 @@ used up, a second search fetches the auctions ending soonest, so week-old auctio
 
 Starting prices (18 December 2026) are estimates: the median of used Buy It Now asking prices on eBay UK for that
 exact item, times 0.9, because things sell for less than they are listed at. Each one says so in `basis`.
+Cards too scarce on eBay UK for that (fewer than 5 clean listings) are priced from 3 listings, or else from a
+similar card's price (for example RX 7800 XT = RX 6800 XT x 1.05); their `basis` starts with "low confidence".
+eBay's sold-price API needs separate approval from eBay, so asking prices are the best data available here.
 Check sold listings for anything you plan to buy, and edit the price on the dashboard.
 
 ### r/HardwareSwapUK
