@@ -35,3 +35,12 @@ export const num = (v: string) => {
   const n = Number(v);
   return v.trim() === '' || Number.isNaN(n) ? undefined : n;
 };
+
+/** "18 Dec, 09:14", in the viewer's time zone unless one is given. */
+export function when(iso: string | undefined, timeZone?: string): string {
+  if (!iso || Number.isNaN(Date.parse(iso))) return '–';
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone });
+  const clock = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
+  return `${day}, ${clock}`;
+}
