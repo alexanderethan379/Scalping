@@ -127,3 +127,16 @@ test('trading allowance counts gross sales since 6 April', () => {
   const lower = withConfig((c) => (c.tradingAllowance.limit = 600));
   assert.equal(allowanceStatus(sales, lower, TODAY).over, true);
 });
+
+test('eBay condition "For parts or not working" is excluded even when the title looks fine', () => {
+  const parts = ebay('RTX 3080 10GB', 270, 10, { sellerType: 'business', condition: 'For parts or not working' });
+  const e = evaluateListing(parts, catalogue, config, TODAY);
+  assert.equal(e.verdict, 'excluded');
+  assert.match(e.reasons[0]!, /For parts or not working/);
+  assert.equal(e.ebayProfit, undefined);
+  // Every other condition is still scored.
+  for (const condition of ['Used', 'New', 'Opened – never used', undefined]) {
+    const ok = evaluateListing(ebay('RTX 3080 10GB', 270, 10, { sellerType: 'business', ...(condition ? { condition } : {}) }), catalogue, config, TODAY);
+    assert.equal(ok.verdict, 'deal', String(condition));
+  }
+});
