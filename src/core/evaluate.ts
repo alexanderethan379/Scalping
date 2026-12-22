@@ -46,6 +46,8 @@ export interface Evaluation {
   warnings: string[];
 }
 
+const isForParts = (l: Listing) => l.condition?.trim().toLowerCase() === 'for parts or not working';
+
 export function evaluateListing(
   listing: Listing,
   catalogue: readonly Benchmark[],
@@ -65,7 +67,10 @@ export function evaluateListing(
     );
   }
 
-  const match = matchTitle(listing.title, catalogue);
+  // eBay's own condition beats the title: sellers of faulty cards often leave the fault out of the title.
+  const match: MatchResult = isForParts(listing)
+    ? { status: 'excluded', reason: `Excluded: eBay condition is "${listing.condition}"` }
+    : matchTitle(listing.title, catalogue);
   const base = { listing, match, isAuction, buyerFee: fee.amount, buyerFeeLabel: fee.label, totalBuyCost, warnings };
 
   if (match.status === 'excluded') return { ...base, verdict: 'excluded', reasons: [match.reason] };

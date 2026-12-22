@@ -119,6 +119,18 @@ test('plan adds new listings, skips unchanged ones, updates changes and removes 
   assert.deepEqual(plan.newDeals.map((d) => d.id).sort(), ['moved', 'new']);
 });
 
+test('a "For parts or not working" listing is never a new deal, and a stored one is removed', () => {
+  const parts = { condition: 'For parts or not working' };
+  const existing: ExistingDoc[] = [
+    { id: 'old', version: 3, data: { ...listing('old', 'RTX 3080 10GB', 255, parts), verdict: 'deal' } },
+  ];
+  const scanned = [listing('old', 'RTX 3080 10GB', 255, parts), listing('fresh', 'RTX 3080 10GB', 255, parts)];
+  const plan = buildPlan(existing, scanned, catalogue, config, TODAY);
+  assert.deepEqual(plan.newDeals, []);
+  assert.deepEqual(plan.sets, []);
+  assert.deepEqual(plan.deletes, [{ path: 'listings/old', ifVersion: 3 }]);
+});
+
 test('a failed search keeps stored listings, but still clears mock ones', () => {
   const existing: ExistingDoc[] = [
     { id: 'gone', version: 1, data: { ...listing('gone', 'RTX 3090 24GB', 900) } },

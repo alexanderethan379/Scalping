@@ -95,7 +95,7 @@ An auction is sent once it ends within 6 hours, with the most to bid. Settings a
 
 1. **Match** the title to one benchmark item. Model, Ti/Super/XT and VRAM must all match, so an RTX 3080 Ti 12GB is
    never an RTX 3080 10GB and an RX 7900 XT is never an XTX. Laptop GPUs, faulty, spares, untested, box only,
-   coolers, backplates, water blocks, boards with the chips removed and full PCs are excluded. For RAM, DDR4 and DDR5 are kept apart, and so are single sticks, kits and SO-DIMMs.
+   coolers, backplates, water blocks, boards with the chips removed and full PCs are excluded. So is anything whose eBay condition is "For parts or not working", whatever the title says. For RAM, DDR4 and DDR5 are kept apart, and so are single sticks, kits and SO-DIMMs.
    Anything ambiguous goes to **check manually** instead of being guessed.
 2. **Total buy cost** = price (or current bid) + postage to you + the buyer fee for that platform
    (eBay Buyer Protection on private sellers, Vinted's buyer fee, nothing for Facebook or Gumtree collections).
